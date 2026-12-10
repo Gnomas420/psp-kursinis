@@ -6,10 +6,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-// R1 + R2
-// manual costs stay as they are, the rest (S - M) is split by weight.
-// each share is rounded down to a cent, leftover cents go 1 by 1 to items
-// with the biggest cut off part (if equal - to the first one)
 public class WeightedCostAllocation implements CostAllocationStrategy {
 
     private static final int PRECISION = 10;
@@ -60,7 +56,6 @@ public class WeightedCostAllocation implements CostAllocationStrategy {
             shares.add(new Share(index, exact.subtract(floored)));
         }
 
-        // sort is stable, so with equal parts the earlier item gets the cent
         shares.sort(Comparator.comparing(Share::truncated).reversed());
         int leftoverCents = remainder.subtract(distributed).movePointRight(2).intValueExact();
         for (int k = 0; k < leftoverCents; k++) {
@@ -87,7 +82,6 @@ public class WeightedCostAllocation implements CostAllocationStrategy {
         return indexes;
     }
 
-    // truncated = what was lost when rounding down
     private record Share(int index, BigDecimal truncated) {
     }
 }

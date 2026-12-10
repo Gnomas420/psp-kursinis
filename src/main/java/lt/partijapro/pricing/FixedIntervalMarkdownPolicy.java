@@ -6,8 +6,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 
-// R4: every N days price drops by X% from current price (rounded down to euro),
-// but not below min price. When min is reached -> needs review
 public class FixedIntervalMarkdownPolicy implements MarkdownPolicy {
 
     private final int intervalDays;
@@ -21,7 +19,6 @@ public class FixedIntervalMarkdownPolicy implements MarkdownPolicy {
         this.reduction = reduction;
     }
 
-    // from the design doc: -10% every 14 days
     public static FixedIntervalMarkdownPolicy defaults() {
         return new FixedIntervalMarkdownPolicy(14, new BigDecimal("0.10"));
     }

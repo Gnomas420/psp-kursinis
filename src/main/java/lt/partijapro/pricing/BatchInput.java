@@ -17,7 +17,6 @@ public record BatchInput(BigDecimal purchasePrice, BigDecimal shippingCost, BigD
         items = List.copyOf(items);
     }
 
-    // S = purchase + shipping + other costs
     public BigDecimal totalCost() {
         return purchasePrice.add(shippingCost).add(otherCosts).setScale(2, RoundingMode.HALF_UP);
     }

@@ -1,13 +1,11 @@
-// plain JS, no framework. Only calls the REST API and shows results,
-// all calculation and tenant checks are on the server
 
-const state = { tenant: null, batchId: null, categories: [], conditions: [] };
+const state = { auth: sessionStorage.getItem('auth'), batchId: null, categories: [], conditions: [] };
 const $ = (id) => document.getElementById(id);
 
 async function api(method, path, body) {
     const response = await fetch(path, {
         method,
-        headers: { 'Content-Type': 'application/json', 'X-Tenant-Id': state.tenant },
+        headers: { 'Content-Type': 'application/json', 'Authorization': state.auth },
         body: body ? JSON.stringify(body) : undefined,
     });
     if (response.status === 204) return null;
@@ -22,33 +20,86 @@ function showError(message) {
 }
 
 const eur = (value) => value == null ? '' : Number(value).toFixed(2).replace('.', ',') + ' €';
-const percent = (value) => Math.round(Number(value) * 100) + ' %';
 const today = () => new Date().toISOString().slice(0, 10);
 const daysAgo = (days) => new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
 const flags = (list) => list.map((f) => `<span class="flag">${f}</span>`).join(' ');
 
-// --- tenants ---
-
-async function loadTenants() {
-    const tenants = await fetch('/api/tenants').then((r) => r.json());
-    $('tenant').innerHTML = tenants.map((t) => `<option value="${t.id}">${t.name} (${t.id})</option>`).join('');
-    $('tenant').onchange = () => selectTenant(tenants.find((t) => t.id === $('tenant').value));
-    await selectTenant(tenants[0]);
+async function login(event) {
+    event.preventDefault();
+    const form = $('login-form');
+    state.auth = 'Basic ' + btoa(form.elements.username.value + ':' + form.elements.password.value);
+    await startApp();
 }
 
-async function selectTenant(tenant) {
-    state.tenant = tenant.id;
-    $('tenant-settings').textContent = `antkainis ${percent(tenant.targetMarkup)}, minimalus ${percent(tenant.minMarkup)}, `
-        + `kanalo mokestis ${percent(tenant.channelFee)}`;
-    state.categories = await api('GET', '/api/categories');
-    state.batchId = null;
+function logout() {
+    state.auth = null;
+    sessionStorage.removeItem('auth');
+    $('app').hidden = true;
+    $('login').hidden = false;
+    $('settings-btn').hidden = true;
+    $('logout-btn').hidden = true;
+    $('who').textContent = '';
+}
+
+async function startApp() {
+    showError('');
+    try {
+        const me = await api('GET', '/api/me');
+        sessionStorage.setItem('auth', state.auth);
+        $('who').textContent = `${me.username} (${me.role}) · ${me.tenantName}`;
+        $('login').hidden = true;
+        $('app').hidden = false;
+        $('settings-btn').hidden = false;
+        $('logout-btn').hidden = false;
+        state.categories = await api('GET', '/api/categories');
+        state.conditions = await api('GET', '/api/conditions');
+        await loadBatches();
+    } catch (e) {
+        logout();
+        showError(e.message);
+    }
+}
+
+function hideSections() {
     $('details').hidden = true;
     $('create').hidden = true;
-    showError('');
-    await loadBatches();
+    $('settings').hidden = true;
 }
 
-// --- batch list + details ---
+async function showSettings() {
+    showError('');
+    hideSections();
+    const strategies = await api('GET', '/api/strategies');
+    const settings = await api('GET', '/api/settings');
+    const form = $('settings-form');
+    const options = (list, selected) => list.map((name) =>
+        `<option ${name === selected ? 'selected' : ''}>${name}</option>`).join('');
+    form.elements.targetMarkup.value = Math.round(settings.targetMarkup * 100);
+    form.elements.minMarkup.value = Math.round(settings.minMarkup * 100);
+    form.elements.channelFee.value = Math.round(settings.channelFee * 100);
+    form.elements.costAllocation.innerHTML = options(strategies.costAllocation, settings.costAllocation);
+    form.elements.markdown.innerHTML = options(strategies.markdown, settings.markdown);
+    $('settings').hidden = false;
+}
+
+async function saveSettings(event) {
+    event.preventDefault();
+    showError('');
+    const form = $('settings-form');
+    try {
+        await api('PUT', '/api/settings', {
+            targetMarkup: form.elements.targetMarkup.value / 100,
+            minMarkup: form.elements.minMarkup.value / 100,
+            channelFee: form.elements.channelFee.value / 100,
+            costAllocation: form.elements.costAllocation.value,
+            markdown: form.elements.markdown.value,
+        });
+        showError('');
+        alert('Nustatymai išsaugoti. Naujos partijos bus skaičiuojamos pagal juos.');
+    } catch (e) {
+        showError(e.message);
+    }
+}
 
 async function loadBatches() {
     const batches = await api('GET', '/api/batches');
@@ -66,7 +117,7 @@ async function openBatch(id) {
     try {
         const batch = await api('GET', `/api/batches/${id}`);
         state.batchId = batch.id;
-        $('create').hidden = true;
+        hideSections();
         $('details').hidden = false;
         $('batch-title').textContent = `#${batch.id} ${batch.name}`;
         $('batch-summary').textContent = `Pirkimas ${eur(batch.purchasePrice)} + pristatymas ${eur(batch.shippingCost)} `
@@ -109,8 +160,6 @@ async function deleteBatch() {
         showError(e.message);
     }
 }
-
-// --- new batch form ---
 
 function addItemRow(item = {}) {
     const categoryOptions = state.categories.map((c) =>
@@ -192,15 +241,12 @@ async function submitBatch(event) {
 
 function showCreateForm() {
     showError('');
-    $('details').hidden = true;
+    hideSections();
     $('create').hidden = false;
     fillForm({ name: '', items: [{}] });
 }
 
-// --- init ---
-
 async function init() {
-    state.conditions = await fetch('/api/conditions').then((r) => r.json());
     $('repricing-date').value = today();
     $('repricing-date').onchange = loadRepricing;
     $('new-batch-btn').onclick = showCreateForm;
@@ -213,7 +259,11 @@ async function init() {
         event.preventDefault();
         openBatch(Number($('batch-id').value));
     };
-    await loadTenants();
+    $('login-form').onsubmit = login;
+    $('logout-btn').onclick = logout;
+    $('settings-btn').onclick = showSettings;
+    $('settings-form').onsubmit = saveSettings;
+    if (state.auth) await startApp();
 }
 
 init().catch((e) => showError(e.message));

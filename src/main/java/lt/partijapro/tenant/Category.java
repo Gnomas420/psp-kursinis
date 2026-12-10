@@ -9,7 +9,6 @@ import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
 
-// tenant's category with coefficient, e.g. striukė 3, džinsai 2
 @Entity
 @Table(name = "categories")
 public class Category {

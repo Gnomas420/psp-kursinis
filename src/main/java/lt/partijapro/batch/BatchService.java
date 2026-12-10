@@ -20,43 +20,37 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-// Use cases for batches. Connects DB with PricingEngine.
-// Every method takes tenantId and only works with that tenant's data.
 @Service
 public class BatchService {
 
     private final BatchRepository batchRepository;
     private final TenantService tenantService;
-    private final PricingEngine pricingEngine;
 
-    public BatchService(BatchRepository batchRepository, TenantService tenantService, PricingEngine pricingEngine) {
+    public BatchService(BatchRepository batchRepository, TenantService tenantService) {
         this.batchRepository = batchRepository;
         this.tenantService = tenantService;
-        this.pricingEngine = pricingEngine;
     }
 
-    // creates and calculates the batch. If calculation fails the exception is thrown
-    // before save(), so nothing gets saved
     @Transactional
     public BatchResponse create(String tenantId, CreateBatchRequest request) {
         Tenant tenant = tenantService.require(tenantId);
-        Map<String, BigDecimal> coefficients = categoryCoefficients(tenantId);
+        Map<String, BigDecimal> categoryCoefficients = categoryCoefficients(tenantId);
 
-        Batch batch = new Batch(tenantId, request.name(), request.purchasePrice(), request.shippingCost(),
-                request.otherCosts() == null ? BigDecimal.ZERO : request.otherCosts());
-        List<ItemInput> inputs = new ArrayList<>();
+        BigDecimal otherCosts = request.otherCosts() == null ? BigDecimal.ZERO : request.otherCosts();
+        Batch batch = new Batch(tenantId, request.name(), request.purchasePrice(), request.shippingCost(), otherCosts);
+        List<ItemInput> itemInputs = new ArrayList<>();
         for (CreateBatchRequest.ItemRequest row : request.items()) {
-            BigDecimal weight = weight(row, coefficients);
+            BigDecimal weight = weight(row, categoryCoefficients);
             for (int i = 0; i < row.quantityOrOne(); i++) {
                 batch.addItem(new Item(tenantId, row.category(), row.condition(), row.manualCost(),
                         row.marketPrice(), row.listedOn()));
-                inputs.add(new ItemInput(weight, row.manualCost(), row.marketPrice()));
+                itemInputs.add(new ItemInput(weight, row.manualCost(), row.marketPrice()));
             }
         }
 
-        PricingResult result = pricingEngine.calculate(
-                new BatchInput(batch.getPurchasePrice(), batch.getShippingCost(), batch.getOtherCosts(), inputs),
-                tenant.pricingSettings());
+        BatchInput batchInput = new BatchInput(batch.getPurchasePrice(), batch.getShippingCost(),
+                batch.getOtherCosts(), itemInputs);
+        PricingResult result = tenant.pricingEngine().calculate(batchInput, tenant.pricingSettings());
 
         batch.setTotalCost(result.totalCost());
         for (int i = 0; i < batch.getItems().size(); i++) {
@@ -67,7 +61,6 @@ public class BatchService {
 
     @Transactional(readOnly = true)
     public List<BatchSummary> list(String tenantId) {
-        tenantService.require(tenantId);
         return batchRepository.findAllByTenantIdOrderByIdDesc(tenantId).stream()
                 .map(BatchSummary::from)
                 .toList();
@@ -83,11 +76,13 @@ public class BatchService {
         batchRepository.delete(findOwnBatch(tenantId, batchId));
     }
 
-    // "reprice today" list: items whose price by R4 should be lower now
     @Transactional(readOnly = true)
     public List<RepricingItem> repricing(String tenantId, Long batchId, LocalDate date) {
+        Batch batch = findOwnBatch(tenantId, batchId);
+        PricingEngine pricingEngine = tenantService.require(tenantId).pricingEngine();
+
         List<RepricingItem> result = new ArrayList<>();
-        for (Item item : findOwnBatch(tenantId, batchId).getItems()) {
+        for (Item item : batch.getItems()) {
             if (item.getListedOn() == null) {
                 continue;
             }
@@ -103,9 +98,7 @@ public class BatchService {
         return result;
     }
 
-    // the only way to load a batch: by id AND tenantId. Other tenant's batch = not found
     private Batch findOwnBatch(String tenantId, Long batchId) {
-        tenantService.require(tenantId);
         return batchRepository.findByIdAndTenantId(batchId, tenantId)
                 .orElseThrow(() -> new NotFoundException("Partija " + batchId + " nerasta"));
     }
@@ -115,8 +108,8 @@ public class BatchService {
                 .collect(Collectors.toMap(Category::getName, Category::getCoefficient));
     }
 
-    private static BigDecimal weight(CreateBatchRequest.ItemRequest row, Map<String, BigDecimal> coefficients) {
-        BigDecimal categoryCoefficient = coefficients.get(row.category());
+    private static BigDecimal weight(CreateBatchRequest.ItemRequest row, Map<String, BigDecimal> categoryCoefficients) {
+        BigDecimal categoryCoefficient = categoryCoefficients.get(row.category());
         if (categoryCoefficient == null) {
             throw new InvalidInputException("Nežinoma kategorija: " + row.category());
         }

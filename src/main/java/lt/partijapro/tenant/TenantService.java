@@ -1,7 +1,9 @@
 package lt.partijapro.tenant;
 
-import lt.partijapro.web.UnknownTenantException;
+import lt.partijapro.pricing.PricingSettings;
+import lt.partijapro.web.NotFoundException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -18,15 +20,18 @@ public class TenantService {
 
     public Tenant require(String tenantId) {
         return tenantRepository.findById(tenantId)
-                .orElseThrow(() -> new UnknownTenantException(tenantId));
-    }
-
-    public List<Tenant> findAll() {
-        return tenantRepository.findAll();
+                .orElseThrow(() -> new NotFoundException("Klientas " + tenantId + " nerastas"));
     }
 
     public List<Category> categories(String tenantId) {
-        require(tenantId);
         return categoryRepository.findAllByTenantIdOrderByName(tenantId);
+    }
+
+    @Transactional
+    public Tenant changeSettings(String tenantId, SettingsRequest request) {
+        Tenant tenant = require(tenantId);
+        PricingSettings settings = new PricingSettings(request.targetMarkup(), request.minMarkup(), request.channelFee());
+        tenant.changeSettings(settings, request.costAllocation(), request.markdown());
+        return tenantRepository.save(tenant);
     }
 }

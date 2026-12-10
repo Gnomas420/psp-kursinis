@@ -2,7 +2,6 @@ package lt.partijapro.batch;
 
 import java.math.BigDecimal;
 
-// item condition + coefficient, weight = category coef * condition coef
 public enum Condition {
     NAUJA("nauja", "1.2"),
     LABAI_GERA("labai gera", "1.0"),

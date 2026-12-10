@@ -2,7 +2,6 @@ package lt.partijapro.pricing;
 
 import java.math.BigDecimal;
 
-// values are fractions: 1.00 = 100%, 0.20 = 20%
 public record PricingSettings(BigDecimal targetMarkup, BigDecimal minMarkup, BigDecimal channelFee) {
 
     public PricingSettings {
@@ -14,7 +13,6 @@ public record PricingSettings(BigDecimal targetMarkup, BigDecimal minMarkup, Big
         }
     }
 
-    // defaults from the design doc: 100% / 20% / 0% (Vinted)
     public static PricingSettings defaults() {
         return new PricingSettings(new BigDecimal("1.00"), new BigDecimal("0.20"), BigDecimal.ZERO);
     }

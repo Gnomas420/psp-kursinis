@@ -3,7 +3,6 @@ package lt.partijapro.pricing;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
-// money helpers, everything is BigDecimal with 2 decimals
 public final class Money {
 
     public static final BigDecimal CENT = new BigDecimal("0.01");
@@ -27,7 +26,6 @@ public final class Money {
         return amount.setScale(0, RoundingMode.FLOOR).setScale(2);
     }
 
-    // 210 -> "210,00 €"
     public static String format(BigDecimal amount) {
         return amount.setScale(2, RoundingMode.HALF_UP).toPlainString().replace('.', ',') + " €";
     }

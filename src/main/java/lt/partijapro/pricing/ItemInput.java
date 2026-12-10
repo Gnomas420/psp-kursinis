@@ -2,7 +2,6 @@ package lt.partijapro.pricing;
 
 import java.math.BigDecimal;
 
-// weight = category coef * condition coef, manualCost and marketPrice can be null
 public record ItemInput(BigDecimal weight, BigDecimal manualCost, BigDecimal marketPrice) {
 
     public ItemInput {

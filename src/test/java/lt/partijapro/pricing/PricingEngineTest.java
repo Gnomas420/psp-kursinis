@@ -12,15 +12,12 @@ import static lt.partijapro.pricing.Money.of;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-// tests for the main module, scenarios from design doc section 3.
-// no Spring here, engine is created with plain "new"
 class PricingEngineTest {
 
     private final PricingEngine engine =
             new PricingEngine(new WeightedCostAllocation(), FixedIntervalMarkdownPolicy.defaults());
     private final PricingSettings settings = PricingSettings.defaults();
 
-    // scenario 1: typical batch
     @Test
     void typicalBatch() {
         List<ItemInput> items = new ArrayList<>();
@@ -49,7 +46,6 @@ class PricingEngineTest {
         assertThat(sumOfCosts(result)).isEqualTo(of("200.00"));
     }
 
-    // scenario 2: rounding, sum must stay 100.00
     @Test
     void roundingKeepsEveryCent() {
         List<ItemInput> items = new ArrayList<>();
@@ -62,7 +58,6 @@ class PricingEngineTest {
         assertThat(sumOfCosts(result)).isEqualTo(of("100.00"));
     }
 
-    // scenario 3: 70 days -> 36, 32, 28, 25, 24 (not 22)
     @Test
     void markdownStopsAtMinimumPrice() {
         LocalDate listedOn = LocalDate.of(2026, 9, 1);
@@ -96,7 +91,6 @@ class PricingEngineTest {
         assertThat(schedule.currentPrice()).isEqualTo(of("40"));
     }
 
-    // scenario 4: market price 9 < min 12
     @Test
     void marketPriceBelowMinimum() {
         List<ItemInput> items = List.of(new ItemInput(BigDecimal.ONE, null, of("9")));
@@ -134,7 +128,6 @@ class PricingEngineTest {
         assertThat(item.minPrice()).isEqualTo(of("25.00"));
     }
 
-    // scenario 5: manual costs 210 > S 200
     @Test
     void manualCostsExceedingBatchCostAreRejected() {
         List<ItemInput> items = List.of(

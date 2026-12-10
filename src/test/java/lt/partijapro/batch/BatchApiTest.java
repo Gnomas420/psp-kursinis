@@ -6,24 +6,27 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.time.LocalDate;
 
-import static lt.partijapro.batch.BatchController.TENANT_HEADER;
 import static lt.partijapro.demo.DemoDataLoader.LOBIS;
+import static lt.partijapro.demo.DemoDataLoader.LOBIS_OWNER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-// full flow through the API: input -> calculation -> saved result, plus error cases
 @SpringBootTest
 @AutoConfigureMockMvc
 class BatchApiTest {
+
+    private static final RequestPostProcessor LOBIS_USER = httpBasic(LOBIS_OWNER, "demo123");
 
     @Autowired
     private MockMvc mockMvc;
@@ -40,7 +43,7 @@ class BatchApiTest {
                   {"category": "marškinėliai", "condition": "LABAI_GERA", "quantity": 9}
                 ]}""";
 
-        mockMvc.perform(post("/api/batches").header(TENANT_HEADER, LOBIS)
+        mockMvc.perform(post("/api/batches").with(LOBIS_USER)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.totalCost").value(200.0))
@@ -61,7 +64,7 @@ class BatchApiTest {
                   {"category": "striukė", "condition": "LABAI_GERA", "manualCost": 90}
                 ]}""";
 
-        mockMvc.perform(post("/api/batches").header(TENANT_HEADER, LOBIS)
+        mockMvc.perform(post("/api/batches").with(LOBIS_USER)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.error")
@@ -77,7 +80,7 @@ class BatchApiTest {
                   {"category": "batai", "condition": "GERA"}
                 ]}""";
 
-        mockMvc.perform(post("/api/batches").header(TENANT_HEADER, LOBIS)
+        mockMvc.perform(post("/api/batches").with(LOBIS_USER)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.error").value("Nežinoma kategorija: batai"));
@@ -87,14 +90,14 @@ class BatchApiTest {
     void repricingListShowsJeansAfterTwentyEightDays() throws Exception {
         Long batchId = demoBatchId();
 
-        mockMvc.perform(get("/api/batches/{id}/repricing", batchId).header(TENANT_HEADER, LOBIS))
+        mockMvc.perform(get("/api/batches/{id}/repricing", batchId).with(LOBIS_USER))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(3)))
                 .andExpect(jsonPath("$[*].category", everyItem(is("džinsai"))))
                 .andExpect(jsonPath("$[*].newPrice", everyItem(is(32.0))));
 
         String in42Days = LocalDate.now().plusDays(42).toString();
-        mockMvc.perform(get("/api/batches/{id}/repricing", batchId).header(TENANT_HEADER, LOBIS)
+        mockMvc.perform(get("/api/batches/{id}/repricing", batchId).with(LOBIS_USER)
                         .param("date", in42Days))
                 .andExpect(jsonPath("$[?(@.category == 'džinsai')].newPrice", everyItem(is(24.0))))
                 .andExpect(jsonPath("$[?(@.category == 'džinsai')].needsReview", everyItem(is(true))));

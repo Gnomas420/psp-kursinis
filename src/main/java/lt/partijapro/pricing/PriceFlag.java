@@ -1,8 +1,8 @@
 package lt.partijapro.pricing;
 
 public enum PriceFlag {
-    LOSS_RISK("nuostolinga rizika"),     // R5
-    NEEDS_REVIEW("reikia peržiūrėti");   // R4
+    LOSS_RISK("nuostolinga rizika"),
+    NEEDS_REVIEW("reikia peržiūrėti");
 
     private final String label;
 

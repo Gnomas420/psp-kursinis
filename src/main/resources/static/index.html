@@ -9,15 +9,24 @@
 <body>
 <header>
     <h1>PartijaPro</h1>
-    <label>Organizacija:
-        <select id="tenant"></select>
-    </label>
-    <span id="tenant-settings" class="muted"></span>
+    <span id="who" class="muted"></span>
+    <button id="settings-btn" hidden>Nustatymai</button>
+    <button id="logout-btn" hidden>Atsijungti</button>
 </header>
 
 <div id="error" class="error" hidden></div>
 
-<main>
+<section id="login">
+    <h2>Prisijungimas</h2>
+    <form id="login-form">
+        <label>Vartotojas <input name="username" required></label>
+        <label>Slaptažodis <input name="password" type="password" required></label>
+        <button class="primary">Prisijungti</button>
+    </form>
+    <p class="muted">Demo: ona (lobis savininkė), petras (lobis padėjėjas), jonas (spinta savininkas). Slaptažodis demo123</p>
+</section>
+
+<main id="app" hidden>
     <aside>
         <h2>Partijos</h2>
         <ul id="batch-list"></ul>
@@ -55,6 +64,24 @@
             </thead>
             <tbody id="repricing"></tbody>
         </table>
+    </section>
+
+    <section id="settings" hidden>
+        <h2>Kainodaros nustatymai</h2>
+        <form id="settings-form">
+            <div class="row">
+                <label>Antkainis, % <input name="targetMarkup" type="number" step="1" min="0" required></label>
+                <label>Minimalus antkainis, % <input name="minMarkup" type="number" step="1" min="0" required></label>
+                <label>Kanalo mokestis, % <input name="channelFee" type="number" step="1" min="0" required></label>
+            </div>
+            <div class="row">
+                <label>Savikainos paskirstymas <select name="costAllocation"></select></label>
+                <label>Kainos mažinimas <select name="markdown"></select></label>
+            </div>
+            <div class="row">
+                <button type="submit" class="primary">Išsaugoti</button>
+            </div>
+        </form>
     </section>
 
     <section id="create" hidden>

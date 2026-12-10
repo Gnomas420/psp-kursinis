@@ -19,7 +19,6 @@ public record CreateBatchRequest(
         @PositiveOrZero @Digits(integer = 10, fraction = 2) BigDecimal otherCosts,
         @NotEmpty List<@Valid ItemRequest> items) {
 
-    // quantity lets you enter "3 džinsai" in one row, service turns it into 3 items
     public record ItemRequest(
             @NotBlank String category,
             @NotNull Condition condition,
