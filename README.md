@@ -7,6 +7,7 @@ PSP kursinis darbas.
 - I etapas: [projektavimo dokumentas](docs/projektavimo-dokumentas.md)
 - III etapas: [architektūros dokumentas](docs/architekturos-dokumentas.md)
 - III etapas: [kokybės atributo bandymas](docs/kokybes-atributo-bandymas.md)
+- [Testų rezultatai ir paaiškinimai](docs/testu-rezultatai.md)
 
 ## Paleidimas su Docker (viena komanda)
 
